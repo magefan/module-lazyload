@@ -28,6 +28,11 @@
     </type>
 
 
+    <type name="Swissup\Breeze\Model\Filter\Dom\PreloadCriticalImages">
+        <plugin name="magefan_lazyload_plugin_for_breeze_preload_critical_images"
+                type="Magefan\LazyLoad\Plugin\Swissup\Breeze\Model\Filter\Dom\PreloadCriticalImagesPlugin" sortOrder="10"/>
+    </type>
+
     <!-- Integration with Magefan_WebP -->
     <type name="Magefan\WebP\Model\WebP">
         <plugin name="magefan_lazyLoad_plugin_for_webp"
