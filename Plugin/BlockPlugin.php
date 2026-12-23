@@ -23,6 +23,8 @@ class BlockPlugin
 
     const PATTERN = '#<img(?!\s+mfdislazy)([^>]*)(?:\ssrc="([^"]*)")([^>]*)\/?>#isU';
 
+    private const SKIP_PATTERN = '#\s(?:fetchpriority\s*=\s*["\']?high\b|loading\s*=)#i';
+
     /**
      * Request
      * @var \Magento\Framework\App\RequestInterface
@@ -111,16 +113,27 @@ class BlockPlugin
         $html = str_replace($pixelSrc, $tmpSrc, $html);
         $html = str_replace($lazyAttribute, $tmpDataOriginal, $html);
 
-        $noscript = '';
-        if ($this->config->isNoScriptEnabled()) {
-            $noscript = '<noscript>
-                    <img src="$2"  $1 $3  />
-                </noscript>';
-        }
+        $isNoScriptEnabled = $this->config->isNoScriptEnabled();
 
-        $html = preg_replace(
+        $html = preg_replace_callback(
             self::PATTERN,
-            '<img data-original="$2" $1 $3/>' . $noscript,
+            function ($matches) use ($isNoScriptEnabled) {
+                if ($this->isImageSkipped($matches[0])) {
+                    return $matches[0];
+                }
+
+                $html = '<img data-original="' . $matches[2] . '" '
+                    . $this->moveSrcsetToLazyAttribute($matches[1]) . ' '
+                    . $this->moveSrcsetToLazyAttribute($matches[3]) . '/>';
+
+                if ($isNoScriptEnabled) {
+                    $html .= '<noscript>
+                    <img src="' . $matches[2] . '"  ' . $matches[1] . ' ' . $matches[3] . '  />
+                </noscript>';
+                }
+
+                return $html;
+            },
             $html
         );
 
@@ -153,7 +166,39 @@ class BlockPlugin
      */
     protected function prepareForNativeBrowserLazyLoad(string $html) :string
     {
-        return preg_replace(self::PATTERN, '<img src="$2" $1 $3 loading="lazy" />', $html);
+        return preg_replace_callback(
+            self::PATTERN,
+            function ($matches) {
+                if ($this->isImageSkipped($matches[0])) {
+                    return $matches[0];
+                }
+
+                return '<img src="' . $matches[2] . '" ' . $matches[1] . ' ' . $matches[3] . ' loading="lazy" />';
+            },
+            $html
+        );
+    }
+
+    /**
+     * Check if image must be loaded immediately
+     *
+     * @param string $htmlTag
+     * @return bool
+     */
+    protected function isImageSkipped(string $htmlTag): bool
+    {
+        return (bool)preg_match(self::SKIP_PATTERN, $htmlTag);
+    }
+
+    /**
+     * Move srcset to lazy load attribute
+     *
+     * @param string $attributes
+     * @return string
+     */
+    private function moveSrcsetToLazyAttribute(string $attributes): string
+    {
+        return preg_replace('#(\s)srcset(\s*=)#i', '$1data-originalset$2', $attributes);
     }
 
     /**
@@ -197,7 +242,12 @@ class BlockPlugin
 
                 $newHtmlTag = str_replace(
                     ['loading="lazy"', '<img '],
-                    ['', '<img mfdislazy="1" fetchpriority="high" '],
+                    [
+                        '',
+                        preg_match('#\sfetchpriority\s*=#i', $htmlTag)
+                            ? '<img mfdislazy="1" '
+                            : '<img mfdislazy="1" fetchpriority="high" '
+                    ],
                     $htmlTag
                 );
 

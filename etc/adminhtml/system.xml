@@ -32,6 +32,9 @@
                 <field id="method" showInDefault="1" showInStore="1" showInWebsite="1" sortOrder="27" translate="label comment" type="select"  canRestore="1">
                     <label>Method</label>
                     <source_model>Magefan\LazyLoad\Model\Config\Source\Method</source_model>
+                    <comment>
+                        <model>Magefan\LazyLoad\Model\Config\Comment\Method</model>
+                    </comment>
                 </field>
 
                 <field id="blocks_to_lazy_load" showInDefault="1" showInStore="1" showInWebsite="1" sortOrder="28" translate="label comment" type="select"  canRestore="1">
